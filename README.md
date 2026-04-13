@@ -9,7 +9,7 @@ GKE cluster
 Artifact Registry repository
 Workload Identity
 Kubernetes Deployment, Service, Ingress, HPA, and NetworkPolicy
-GitHub Actions CI/CD pipeline
+GitHub Actions for CI/CD pipeline
 
 Prerequisites
 
