@@ -1,0 +1,89 @@
+name: Deploy OpenClaw
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  REPOSITORY: openclaw
+  IMAGE_NAME: openclaw
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Authenticate to GCP
+      uses: google-github-actions/auth@v2
+      with:
+        workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+        service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+    - name: Setup gcloud
+      uses: google-github-actions/setup-gcloud@v2
+
+    - name: Setup Helm
+      uses: azure/setup-helm@v4
+      with:
+        version: v3.14.0
+
+    - name: Install gke-gcloud-auth-plugin
+      run: gcloud components install gke-gcloud-auth-plugin --quiet
+
+    - name: Resolve image paths
+      id: img
+      run: |
+        REGISTRY="${{ secrets.GCP_REGION }}-docker.pkg.dev"
+        BASE="${REGISTRY}/${{ secrets.GCP_PROJECT }}/${{ env.REPOSITORY }}/${{ env.IMAGE_NAME }}"
+        echo "registry=${REGISTRY}" >> "$GITHUB_OUTPUT"
+        echo "repo=${BASE}" >> "$GITHUB_OUTPUT"
+        echo "sha_tag=${BASE}:${{ github.sha }}" >> "$GITHUB_OUTPUT"
+        echo "latest_tag=${BASE}:latest" >> "$GITHUB_OUTPUT"
+
+    - name: Configure Docker authentication
+      run: gcloud auth configure-docker ${{ steps.img.outputs.registry }} --quiet
+
+    - name: Build and push image
+      run: |
+        docker build -t ${{ steps.img.outputs.sha_tag }} -t ${{ steps.img.outputs.latest_tag }} .
+        docker push ${{ steps.img.outputs.sha_tag }}
+        docker push ${{ steps.img.outputs.latest_tag }}
+
+    - name: Get GKE credentials
+      run: |
+        gcloud container clusters get-credentials ${{ secrets.GKE_CLUSTER_NAME }} \
+          --region ${{ secrets.GCP_REGION }} \
+          --project ${{ secrets.GCP_PROJECT }}
+
+    - name: Create image pull secret
+      run: |
+        kubectl create namespace openclaw --dry-run=client -o yaml | kubectl apply -f -
+        kubectl create secret docker-registry artifact-registry-secret \
+          --docker-server=${{ steps.img.outputs.registry }} \
+          --docker-username=oauth2accesstoken \
+          --docker-password="$(gcloud auth print-access-token)" \
+          -n openclaw --dry-run=client -o yaml | kubectl apply -f -
+
+    - name: Lint Helm chart
+      run: helm lint ./helm/openclaw
+
+    - name: Deploy with Helm
+      run: |
+        helm upgrade --install openclaw ./helm/openclaw \
+          -n openclaw --create-namespace \
+          --set image.repository=${{ steps.img.outputs.repo }} \
+          --set image.tag=${{ github.sha }} \
+          --set gcpProject=${{ secrets.GCP_PROJECT }} \
+          --wait --timeout 5m
+
+    - name: Verify deployment
+      run: |
+        kubectl rollout status deployment/openclaw -n openclaw --timeout=5m
+        kubectl get pods,svc,ingress,hpa -n openclaw

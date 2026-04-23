@@ -1,0 +1,17 @@
+.git
+.github
+.gitignore
+.dockerignore
+README.md
+DESIGN.md
+RUN_GUIDE.md
+helm
+terraform
+**/__pycache__
+**/*.pyc
+.venv
+venv
+.env
+.env.*
+*.tfstate*
+*.tfvars

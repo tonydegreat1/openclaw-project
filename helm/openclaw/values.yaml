@@ -1,0 +1,83 @@
+image:
+  repository: us-central1-docker.pkg.dev/YOUR_PROJECT_ID/openclaw/openclaw
+  tag: latest
+  pullPolicy: IfNotPresent
+
+imagePullSecret:
+  # Set to empty string "" to disable (e.g. when using Workload Identity
+  # to pull, or a cluster-wide imagePullSecret via the SA).
+  name: artifact-registry-secret
+
+# GCP project the workload runs in. Required for Workload Identity SA
+# annotation and for the app to talk to Secret Manager / Cloud Logging.
+gcpProject: YOUR_PROJECT_ID
+
+namespace:
+  # Let the chart own the Namespace object so it lives in source control
+  # rather than relying on `helm --create-namespace`.
+  create: true
+  labels:
+    name: openclaw
+
+serviceAccount:
+  name: openclaw-sa
+  # Matches google_service_account.app.email from Terraform
+  gcpServiceAccount: openclaw
+
+service:
+  port: 80
+  targetPort: 8080
+  type: ClusterIP
+
+# Non-secret runtime configuration. Rendered into a ConfigMap.
+config:
+  APP_ENV: production
+  LOG_LEVEL: INFO
+  GREETING: "Hello from OpenClaw"
+  # Secret Manager secret name the app reads at startup. The value of the
+  # secret is NOT in this file — only the reference.
+  API_KEY_SECRET: openclaw-api-key
+
+# Secret Kubernetes object rendered by the chart. Values come from
+# --set-string (CI) or an external tool (sops, sealed-secrets, or the
+# Secret Manager CSI driver). Do NOT commit real values here.
+secret:
+  create: false
+  data: {}
+    # API_KEY: "overridden-at-deploy-time"
+
+resources:
+  requests:
+    cpu: "250m"
+    memory: "256Mi"
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+
+replicaCount: 2
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+
+ingress:
+  enabled: true
+  # "gce" uses GKE's built-in GCLB (provisions a public L7 LB + external IP).
+  # Switch to "nginx" if you install ingress-nginx.
+  className: gce
+  host: ""
+  path: /
+  pathType: Prefix
+  annotations: {}
+    # kubernetes.io/ingress.global-static-ip-name: openclaw-ip
+    # networking.gke.io/managed-certificates: openclaw-cert
+
+networkPolicy:
+  enabled: true
+  # Namespace label selector for the Ingress controller. GKE's default
+  # GCLB routes via GCP health-checker IPs, not a cluster namespace — so
+  # leave networkPolicy.enabled=false when using className=gce unless you
+  # also allow the health check ranges.
+  ingressNamespaceLabel: ingress-nginx

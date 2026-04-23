@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars (which is gitignored) and fill in.
+project_id   = "project-d488f26b-c261-4fdc-857"
+region       = "us-central1"
+cluster_name = "openclaw-gke"
+
+# Leave empty to skip Workload Identity Federation for GitHub Actions
+# and bootstrap it manually. Otherwise set to "owner/repo".
+github_repository = ""
+
+# Optional node pool tuning
+# node_machine_type = "e2-medium"
+# node_min_count    = 1
+# node_max_count    = 3

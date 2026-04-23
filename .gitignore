@@ -1,0 +1,43 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+terraform.tfvars
+terraform.tfvars.json
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Secrets / credentials
+*.key
+*.pem
+gcp-*.json
+service-account*.json
+credentials.json
+application_default_credentials.json
+
+# Helm
+helm/**/charts/
+helm/**/*.tgz
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
